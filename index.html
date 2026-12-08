@@ -76,7 +76,7 @@
           <div class="prose reveal">
             <p>At JPMorganChase I evaluate client portfolios across brokerage and retirement accounts and turn complex products into recommendations people can act on. I earned my SIE, Series 7 and Series 63 inside the 90-day window and was promoted to Senior Investment Professional within five months.</p>
             <p>Before that, at ALM First, I worked across roughly $70B in credit-union and bank assets on the Bloomberg Terminal — building Excel models to surface asset-return correlations and simulating MBS, CMOs and other structured products for strategy discussions.</p>
-            <p>Outside my role, I build things: a credit-risk framework for federal-contract cash flows and a set of systematic trading strategies with backtests, Monte Carlo tests and hard risk limits. I learned to lead under pressure as a three-year captain and quarterback, and I bring that same preparation to every model I put in front of someone.</p>
+            <p>Outside my role, I build things: a credit-risk framework for federal-contract cash flows, a funding model for rare-disease drug research, and a set of systematic trading strategies with backtests, Monte Carlo tests and hard risk limits. I learned to lead under pressure as a three-year captain and quarterback, and I bring that same preparation to every model I put in front of someone.</p>
           </div>
           <aside class="callout reveal">
             <p class="callout-label">What I'm working on</p>
@@ -84,6 +84,7 @@
               <li><a href="#p-govcon"><span>GovCon credit risk</span><em>How likely is a federal contract to disappear — and what does it cost the lender?</em></a></li>
               <li><a href="#p-etf"><span>Leveraged ETF ORB</span><em>Can an intraday rule survive 3x leverage?</em></a></li>
               <li><a href="#p-sma"><span>AAPL trend system</span><em>Does a simple rule hold up under real risk controls?</em></a></li>
+              <li><a href="#p-orphan"><span>Orphan-disease funding</span><em>Can pooling long-shot drug programs make rare-disease research financeable?</em></a></li>
             </ul>
             <p class="fine">Independent projects, done outside my role at JPMorganChase.</p>
           </aside>
@@ -218,7 +219,7 @@
     <section id="projects" class="section">
       <div class="wrap">
         <p class="kicker">03 / Projects</p>
-        <h2>Three questions, three projects</h2>
+        <h2>Four questions, four projects</h2>
         <p class="section-lede">Independent research, built in Python and tested before I trust it. None of this is investment advice.</p>
 
         <article class="project reveal" id="p-govcon">
@@ -280,6 +281,26 @@
             </div>
             <div class="chips"><span>Python</span><span>pandas</span><span>Alpaca API</span><span>yfinance</span><span>GitHub Actions</span><span>GitHub Pages</span></div>
             <p class="fine">Paper trading only. Not investment advice.</p>
+          </div>
+        </article>
+
+        <article class="project reveal" id="p-orphan">
+          <div class="project-head">
+            <p class="num">Project 04 · 2026 – Present</p>
+            <h3>Funding models for orphan-disease drug development</h3>
+            <p class="question">Can pooling many long-shot drug programs make rare-disease research financeable?</p>
+          </div>
+          <div class="project-body">
+            <p>A single drug program is a hard sell to an investor: in Andrew Lo's MIT benchmark, a $200M program with a 5% chance of success has a Sharpe ratio near 0.02. Building on his megafund research, I'm building a simulation engine that tests whether pooling many programs into one fund, financed with debt and equity tranches, changes that math, and how royalties, grants, priority review vouchers and outcome-based payer contracts change it further.</p>
+            <div class="steps">
+              <div><b>Model</b><p>Stage-by-stage trial outcomes with correlation between programs, using a factor-copula model borrowed from credit risk.</p></div>
+              <div><b>Structure</b><p>Each funding method, from fund tranches and royalty deals to grants, vouchers and payer contracts, plugs in as its own module.</p></div>
+              <div><b>Port</b><p>Each industry is a data pack of stages, regulator checkpoints and market assumptions. Rare diseases come first, and the same engine can take other regulated R&amp;D.</p></div>
+              <div><b>Test</b><p>The first milestone is reproducing Lo's published megafund results exactly. Then come Monte Carlo sensitivity runs and an applied case on a neglected orphan indication.</p></div>
+            </div>
+            <div class="chips"><span>Python</span><span>NumPy / SciPy</span><span>Monte Carlo</span><span>Copula models</span><span>Structured finance</span><span>pytest</span></div>
+            <p class="fine">In progress. Research and simulation only. Not investment advice.</p>
+            <div class="cta"><a class="btn small" href="#contact">Ask about the project</a></div>
           </div>
         </article>
 
