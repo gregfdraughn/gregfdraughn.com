@@ -77,5 +77,42 @@
     sections.forEach(function (s) { so.observe(s); });
   }
 
+  var photos = Array.prototype.slice.call(document.querySelectorAll('.photo'));
+
+  // Travel: lightbox
+  var lb = document.querySelector('.lightbox');
+  var lbImg = lb.querySelector('img');
+  var lbCap = lb.querySelector('figcaption');
+  var current = 0;
+  function visible() { return photos.filter(function (p) { return !p.hidden; }); }
+  function show(photo) {
+    var btn = photo.querySelector('.photo-btn');
+    var img = photo.querySelector('img');
+    lbImg.src = btn.dataset.full;
+    lbImg.alt = img.alt;
+    lbCap.textContent = photo.querySelector('figcaption').textContent;
+    current = visible().indexOf(photo);
+  }
+  function step(d) {
+    var list = visible();
+    if (!list.length) return;
+    show(list[(current + d + list.length) % list.length]);
+  }
+  photos.forEach(function (p) {
+    p.querySelector('.photo-btn').addEventListener('click', function () {
+      show(p);
+      if (lb.showModal) lb.showModal(); else lb.setAttribute('open', '');
+    });
+  });
+  lb.querySelector('.lb-close').addEventListener('click', function () { lb.close(); });
+  lb.querySelector('.lb-prev').addEventListener('click', function () { step(-1); });
+  lb.querySelector('.lb-next').addEventListener('click', function () { step(1); });
+  lb.addEventListener('click', function (e) { if (e.target === lb) lb.close(); });
+  lb.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+  });
+  lb.addEventListener('close', function () { lbImg.removeAttribute('src'); });
+
   document.getElementById('year').textContent = new Date().getFullYear();
 })();

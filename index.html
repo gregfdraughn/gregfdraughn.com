@@ -81,10 +81,10 @@
           <aside class="callout reveal">
             <p class="callout-label">What I'm working on</p>
             <ul class="q-list">
+              <li><a href="#p-orphan"><span>Orphan-disease funding</span><em>Can pooling long-shot drug programs make rare-disease research financeable?</em></a></li>
               <li><a href="#p-govcon"><span>GovCon credit risk</span><em>How likely is a federal contract to disappear — and what does it cost the lender?</em></a></li>
               <li><a href="#p-etf"><span>Leveraged ETF ORB</span><em>Can an intraday rule survive 3x leverage?</em></a></li>
               <li><a href="#p-sma"><span>AAPL trend system</span><em>Does a simple rule hold up under real risk controls?</em></a></li>
-              <li><a href="#p-orphan"><span>Orphan-disease funding</span><em>Can pooling long-shot drug programs make rare-disease research financeable?</em></a></li>
             </ul>
             <p class="fine">Independent projects, done outside my role at JPMorganChase.</p>
           </aside>
@@ -222,9 +222,29 @@
         <h2>Four questions, four projects</h2>
         <p class="section-lede">Independent research, built in Python and tested before I trust it. None of this is investment advice.</p>
 
+        <article class="project reveal" id="p-orphan">
+          <div class="project-head">
+            <p class="num">Project 01 · 2026 – Present</p>
+            <h3>Funding models for orphan-disease drug development</h3>
+            <p class="question">Can pooling many long-shot drug programs make rare-disease research financeable?</p>
+          </div>
+          <div class="project-body">
+            <p>A single drug program is a hard sell to an investor: in Andrew Lo's MIT benchmark, a $200M program with a 5% chance of success has a Sharpe ratio near 0.02. Building on his megafund research, I'm building a simulation engine that tests whether pooling many programs into one fund, financed with debt and equity tranches, changes that math, and how royalties, grants, priority review vouchers and outcome-based payer contracts change it further.</p>
+            <div class="steps">
+              <div><b>Model</b><p>Stage-by-stage trial outcomes with correlation between programs, using a factor-copula model borrowed from credit risk.</p></div>
+              <div><b>Structure</b><p>Each funding method, from fund tranches and royalty deals to grants, vouchers and payer contracts, plugs in as its own module.</p></div>
+              <div><b>Port</b><p>Each industry is a data pack of stages, regulator checkpoints and market assumptions. Rare diseases come first, and the same engine can take other regulated R&amp;D.</p></div>
+              <div><b>Test</b><p>The first milestone is reproducing Lo's published megafund results exactly. Then come Monte Carlo sensitivity runs and an applied case on a neglected orphan indication.</p></div>
+            </div>
+            <div class="chips"><span>Python</span><span>NumPy / SciPy</span><span>Monte Carlo</span><span>Copula models</span><span>Structured finance</span><span>pytest</span></div>
+            <p class="fine">In progress. Research and simulation only. Not investment advice.</p>
+            <div class="cta"><a class="btn small" href="#contact">Ask about the project</a></div>
+          </div>
+        </article>
+
         <article class="project reveal" id="p-govcon">
           <div class="project-head">
-            <p class="num">Project 01 · 2026</p>
+            <p class="num">Project 02 · 2026</p>
             <h3>Credit risk for federal-contract cash flows</h3>
             <p class="question">How likely is a government contract to disappear, and what does that cost the lender?</p>
           </div>
@@ -245,7 +265,7 @@
 
         <article class="project reveal" id="p-etf">
           <div class="project-head">
-            <p class="num">Project 02 · 2026</p>
+            <p class="num">Project 03 · 2026</p>
             <h3>Leveraged ETF opening-range breakout</h3>
             <p class="question">Can an intraday rule survive 3x leverage?</p>
           </div>
@@ -266,7 +286,7 @@
 
         <article class="project reveal" id="p-sma">
           <div class="project-head">
-            <p class="num">Project 03 · 2025 – Present</p>
+            <p class="num">Project 04 · 2025 – Present</p>
             <h3>AAPL trend-following system</h3>
             <p class="question">Does a simple trend rule hold up under real risk controls?</p>
             <p class="credit">Co-developed with <a href="https://github.com/jlaprocido" target="_blank" rel="noopener">James Laprocido</a></p>
@@ -281,26 +301,6 @@
             </div>
             <div class="chips"><span>Python</span><span>pandas</span><span>Alpaca API</span><span>yfinance</span><span>GitHub Actions</span><span>GitHub Pages</span></div>
             <p class="fine">Paper trading only. Not investment advice.</p>
-          </div>
-        </article>
-
-        <article class="project reveal" id="p-orphan">
-          <div class="project-head">
-            <p class="num">Project 04 · 2026 – Present</p>
-            <h3>Funding models for orphan-disease drug development</h3>
-            <p class="question">Can pooling many long-shot drug programs make rare-disease research financeable?</p>
-          </div>
-          <div class="project-body">
-            <p>A single drug program is a hard sell to an investor: in Andrew Lo's MIT benchmark, a $200M program with a 5% chance of success has a Sharpe ratio near 0.02. Building on his megafund research, I'm building a simulation engine that tests whether pooling many programs into one fund, financed with debt and equity tranches, changes that math, and how royalties, grants, priority review vouchers and outcome-based payer contracts change it further.</p>
-            <div class="steps">
-              <div><b>Model</b><p>Stage-by-stage trial outcomes with correlation between programs, using a factor-copula model borrowed from credit risk.</p></div>
-              <div><b>Structure</b><p>Each funding method, from fund tranches and royalty deals to grants, vouchers and payer contracts, plugs in as its own module.</p></div>
-              <div><b>Port</b><p>Each industry is a data pack of stages, regulator checkpoints and market assumptions. Rare diseases come first, and the same engine can take other regulated R&amp;D.</p></div>
-              <div><b>Test</b><p>The first milestone is reproducing Lo's published megafund results exactly. Then come Monte Carlo sensitivity runs and an applied case on a neglected orphan indication.</p></div>
-            </div>
-            <div class="chips"><span>Python</span><span>NumPy / SciPy</span><span>Monte Carlo</span><span>Copula models</span><span>Structured finance</span><span>pytest</span></div>
-            <p class="fine">In progress. Research and simulation only. Not investment advice.</p>
-            <div class="cta"><a class="btn small" href="#contact">Ask about the project</a></div>
           </div>
         </article>
 
@@ -328,7 +328,7 @@
           </div>
           <div class="tool reveal">
             <h3>Quant methods</h3>
-            <p>Walk-forward backtesting · Monte Carlo permutation tests · Sharpe and drawdown analysis · Probability and expected-loss models</p>
+            <p>Walk-forward backtesting · Monte Carlo permutation tests · Sharpe and drawdown analysis · Probability and expected-loss models · Copula and tranche modeling</p>
           </div>
         </div>
       </div>
@@ -337,36 +337,60 @@
     <!-- TRAVEL -->
     <section id="travel" class="section">
       <div class="wrap">
-        <p class="kicker">05 / Travel &amp; Hobbies</p>
-        <h2>Off the clock</h2>
-        <p class="section-lede">Interests I keep coming back to, and places I've been lucky enough to see.</p>
-        <div class="gallery">
-          <figure class="tile wide reveal">
-            <img src="assets/img/spain.svg" alt="Alcalá de Henares, Spain" loading="lazy">
-            <figcaption><b>Alcalá de Henares, Spain</b><span>Summer 2025 study abroad in Business Strategy &amp; Policy, with weekends spent seeing as much of Spain as I could.</span></figcaption>
+        <p class="kicker">05 / Travel</p>
+        <h2>Places I've been</h2>
+        <p class="section-lede">French Polynesia, Hong Kong, Nepal, Spain and Ireland. Tap a photo to see it full size.</p>
+        <div class="photos">
+          <figure class="photo">
+            <button type="button" class="photo-btn" data-full="assets/img/travel/mo-orea-french-polynesia/01.jpg" aria-label="Enlarge: Looking down through pines to a bay on Mo&#39;orea">
+              <img src="assets/img/travel/mo-orea-french-polynesia/01-sm.jpg" alt="Looking down through pines to a bay on Mo'orea" loading="lazy" decoding="async">
+            </button>
+            <figcaption>Mo&#x2BC;orea, French Polynesia</figcaption>
           </figure>
-          <figure class="tile reveal">
-            <img src="assets/img/skydiving.svg" alt="Skydiving" loading="lazy">
-            <figcaption><b>Skydiving</b><span>The best lesson in trusting your preparation.</span></figcaption>
+          <figure class="photo">
+            <button type="button" class="photo-btn" data-full="assets/img/travel/hong-kong-china/01.jpg" aria-label="Enlarge: Hong Kong skyline lit up at night across Victoria Harbour">
+              <img src="assets/img/travel/hong-kong-china/01-sm.jpg" alt="Hong Kong skyline lit up at night across Victoria Harbour" loading="lazy" decoding="async">
+            </button>
+            <figcaption>Hong Kong, China</figcaption>
           </figure>
-          <figure class="tile reveal">
-            <img src="assets/img/piano.svg" alt="Playing piano" loading="lazy">
-            <figcaption><b>Piano</b><span>Practice, repetition, and patience.</span></figcaption>
+          <figure class="photo">
+            <button type="button" class="photo-btn" data-full="assets/img/travel/trishuli-nuwakot-nepal/01.jpg" aria-label="Enlarge: Storm clouds over green hills in Nuwakot">
+              <img src="assets/img/travel/trishuli-nuwakot-nepal/01-sm.jpg" alt="Storm clouds over green hills in Nuwakot" loading="lazy" decoding="async">
+            </button>
+            <figcaption>Trishuli, Nuwakot, Nepal</figcaption>
           </figure>
-          <figure class="tile reveal">
-            <img src="assets/img/lacrosse.svg" alt="Lacrosse at the University of Oklahoma" loading="lazy">
-            <figcaption><b>Lacrosse &amp; football</b><span>OU club lacrosse midfielder, and quarterback and captain at Plano West.</span></figcaption>
+          <figure class="photo">
+            <button type="button" class="photo-btn" data-full="assets/img/travel/alcala-de-henaras-spain/01.jpg" aria-label="Enlarge: A historic street in Alcalá de Henares at dusk">
+              <img src="assets/img/travel/alcala-de-henaras-spain/01-sm.jpg" alt="A historic street in Alcalá de Henares at dusk" loading="lazy" decoding="async">
+            </button>
+            <figcaption>Alcalá de Henares, Spain</figcaption>
           </figure>
-          <figure class="tile reveal">
-            <img src="assets/img/training.svg" alt="Training" loading="lazy">
-            <figcaption><b>Training</b><span>Exercise keeps the rest of the schedule honest.</span></figcaption>
+          <figure class="photo">
+            <button type="button" class="photo-btn" data-full="assets/img/travel/dublin-ireland/01.jpg" aria-label="Enlarge: Greg in a Dublin pub with live music behind him">
+              <img src="assets/img/travel/dublin-ireland/01-sm.jpg" alt="Greg in a Dublin pub with live music behind him" loading="lazy" decoding="async">
+            </button>
+            <figcaption>Dublin, Ireland</figcaption>
           </figure>
-          <figure class="tile reveal">
-            <img src="assets/img/travel.svg" alt="Next destination" loading="lazy">
-            <figcaption><b>Where next?</b><span>Always planning the next trip.</span></figcaption>
+          <figure class="photo">
+            <button type="button" class="photo-btn" data-full="assets/img/travel/barcelona-spain/01.jpg" aria-label="Enlarge: Palm-lined gardens in Barcelona">
+              <img src="assets/img/travel/barcelona-spain/01-sm.jpg" alt="Palm-lined gardens in Barcelona" loading="lazy" decoding="async">
+            </button>
+            <figcaption>Barcelona, Spain</figcaption>
+          </figure>
+          <figure class="photo">
+            <button type="button" class="photo-btn" data-full="assets/img/travel/trishuli-nuwakot-nepal/02.jpg" aria-label="Enlarge: A cat asleep on a woven rug">
+              <img src="assets/img/travel/trishuli-nuwakot-nepal/02-sm.jpg" alt="A cat asleep on a woven rug" loading="lazy" decoding="async">
+            </button>
+            <figcaption>Trishuli, Nuwakot, Nepal</figcaption>
           </figure>
         </div>
       </div>
+      <dialog class="lightbox" aria-label="Photo viewer">
+        <button type="button" class="lb-close" aria-label="Close">&times;</button>
+        <button type="button" class="lb-prev" aria-label="Previous photo">&#8249;</button>
+        <figure><img alt=""><figcaption></figcaption></figure>
+        <button type="button" class="lb-next" aria-label="Next photo">&#8250;</button>
+      </dialog>
     </section>
 
     <!-- CONTACT -->
