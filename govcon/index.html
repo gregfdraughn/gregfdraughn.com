@@ -26,7 +26,7 @@
         <a href="#overview">Overview</a>
         <a href="#conversion">Conversion</a>
         <a href="#graduation">Graduation</a>
-        <a href="#book">Borrowers</a>
+        <a href="#borrowers">Borrowers</a>
         <a href="#simulator">Simulator</a>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
@@ -179,7 +179,21 @@
         <p class="sub">Each pillar on the 1.0&ndash;5.0 grade scale, for the filtered borrowers.</p>
         <div class="card chart" id="chart-pillars"></div>
       </div>
-      <p class="foot">Individual company names and UEIs are left out of the public version.</p>
+      <div class="block" id="borrowers">
+        <h3>Borrower grades</h3>
+        <p class="sub" id="grades-sub">Every active borrower from the public SBIR.gov award file. Pillar scores come from the model; grade, band and break-even spread follow the simulator settings below. Click any column header to sort.</p>
+        <div class="card filters filters-2">
+          <label>Search contractor
+            <span class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="q" placeholder="Name or UEI contains&hellip;" autocomplete="off"></span>
+          </label>
+          <div class="seg-wrap"><span class="seg-label">Band</span><div class="seg" id="band-filter" role="group" aria-label="Filter by band"></div></div>
+        </div>
+        <div class="card flush"><div class="scroll">
+          <table class="dt sortable" id="grades-table"><thead></thead><tbody></tbody></table>
+        </div></div>
+        <div class="more-row"><span class="sub" id="grades-count"></span><button class="btn ghost" type="button" id="more">Show 25 more</button></div>
+      </div>
     </section>
 
     <!-- SIMULATOR -->

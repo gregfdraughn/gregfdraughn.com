@@ -173,6 +173,23 @@ select, input[type="range"] { width: 100%; min-width: 0; font: inherit; }
 select { appearance: none; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; border: 1px solid var(--line); border-radius: 10px; padding: 11px 38px 11px 14px; color: var(--ink); font-size: .98rem; }
 input[type="range"] { accent-color: var(--ink); height: 22px; }
 @media (max-width: 760px) { .filters { grid-template-columns: 1fr; } }
+.filters-2 { grid-template-columns: 1.4fr 1fr; margin-bottom: 16px; }
+@media (max-width: 760px) { .filters-2 { grid-template-columns: 1fr; } }
+.search { position: relative; display: block; }
+.search svg { position: absolute; left: 13px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.search input { width: 100%; font: inherit; font-size: .98rem; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px 11px 40px; }
+.seg-wrap { display: grid; gap: 8px; min-width: 0; }
+.seg-label { font-size: .9rem; font-weight: 500; color: var(--muted); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: 500 .86rem var(--sans); color: var(--ink-2); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.more-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+.more-row .sub { margin: 0; }
+#grades-table td.co { white-space: normal; min-width: 200px; max-width: 320px; font-weight: 500; line-height: 1.35; }
+#grades-table .uei { display: block; margin-top: 2px; font: 400 .78rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+#grades-table th, #grades-table td { padding-inline: 12px; }
+@media (max-width: 560px) { #grades-table td.co { min-width: 150px; } }
+.pill.soft { text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
 /* simulator */
 .sim { margin-bottom: 24px; }

@@ -134,7 +134,7 @@
 
   function init(D) {
     var H = D.headline;
-    var F = ['p1', 'p1Lab', 'conv', 'p2Lab', 'grad', 'agencies', 'topics', 'firstYear', 'lastYear', 'pConv', 'pGrad', 'pConc', 'pExec'];
+    var F = ['company', 'uei', 'p1', 'p1Lab', 'conv', 'p2Lab', 'grad', 'agencies', 'topics', 'firstYear', 'lastYear', 'pConv', 'pGrad', 'pConc', 'pExec'];
     var BOOK = D.borrowers.map(function (r) {
       var o = {}; F.forEach(function (k, i) { o[k] = r[i]; });
       o.pillars = { conversion: o.pConv, graduation: o.pGrad, concentration: o.pConc, execution: o.pExec };
@@ -360,6 +360,60 @@
       }).join('') + '</div>');
     }
 
+    // ----- named borrower table -----
+    var gState = { q: '', band: 'All', sort: 'grade', dir: -1, limit: 25 };
+    var GCOLS = [
+      ['company', 'Contractor', 0, 'co'], ['band', 'Band', 0], ['grade', 'Grade', 1],
+      ['p1', 'Phase I', 1], ['conv', 'Conversion', 1], ['grad', 'Graduation', 1],
+      ['agencies', 'Agencies', 1], ['lastYear', 'Last award', 1], ['breakeven', 'Break-even', 1]];
+    var gHead = document.querySelector('#grades-table thead');
+    gHead.innerHTML = '<tr>' + GCOLS.map(function (c) { return '<th data-key="' + c[0] + '"' + (c[2] ? ' class="num"' : '') + '>' + c[1] + '</th>'; }).join('') + '</tr>';
+    gHead.querySelectorAll('th').forEach(function (th) {
+      th.tabIndex = 0;
+      function go() {
+        var k = th.dataset.key;
+        if (gState.sort === k) gState.dir = -gState.dir; else { gState.sort = k; gState.dir = (k === 'company' || k === 'band') ? 1 : -1; }
+        renderGrades(true);
+      }
+      th.addEventListener('click', go);
+      th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
+    var bandBox = document.getElementById('band-filter');
+    bandBox.innerHTML = ['All'].concat(BANDS).map(function (b) { return '<button type="button" aria-pressed="' + (b === 'All') + '" data-band="' + b + '">' + b + '</button>'; }).join('');
+    bandBox.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      gState.band = b.dataset.band;
+      bandBox.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      renderGrades(true);
+    });
+    document.getElementById('q').addEventListener('input', function (e) { gState.q = e.target.value.trim().toUpperCase(); renderGrades(true); });
+    document.getElementById('more').addEventListener('click', function () { gState.limit += 25; renderGrades(false); });
+    function gVal(b, k) { return k === 'grade' ? b.r.grade : k === 'band' ? BANDS.indexOf(b.r.band) : k === 'breakeven' ? b.r.breakeven : b[k]; }
+    function renderGrades(reset) {
+      if (reset) gState.limit = 25;
+      var rows = BOOK.filter(function (b) {
+        return (gState.band === 'All' || b.r.band === gState.band) &&
+          (!gState.q || b.company.toUpperCase().indexOf(gState.q) >= 0 || String(b.uei).toUpperCase().indexOf(gState.q) >= 0);
+      });
+      rows.sort(function (a, b) {
+        var x = gVal(a, gState.sort), y = gVal(b, gState.sort);
+        return (typeof x === 'string' ? x.localeCompare(y) : x - y) * gState.dir;
+      });
+      var shown = rows.slice(0, gState.limit);
+      document.querySelector('#grades-table tbody').innerHTML = shown.length ? shown.map(function (b) {
+        return '<tr><td class="co">' + esc(b.company) + '<span class="uei">' + esc(b.uei) + '</span></td><td>' + pill(b.r.band) +
+          '</td><td class="num"><b>' + b.r.grade.toFixed(2) + '</b></td><td class="num">' + num(b.p1) + '</td><td class="num">' + (b.p1Lab ? pct(b.conv) : '\u2014') +
+          '</td><td class="num">' + (b.p2Lab ? pct(b.grad) : '\u2014') + '</td><td class="num">' + b.agencies +
+          '</td><td class="num">' + b.lastYear + '</td><td class="num">' + pct(b.r.breakeven) + '</td></tr>';
+      }).join('') : '<tr><td class="empty" colspan="' + GCOLS.length + '">No borrowers match.</td></tr>';
+      gHead.querySelectorAll('th').forEach(function (th) {
+        th.removeAttribute('aria-sort');
+        if (th.dataset.key === gState.sort) th.setAttribute('aria-sort', gState.dir > 0 ? 'ascending' : 'descending');
+      });
+      document.getElementById('grades-count').textContent = 'Showing ' + num(shown.length) + ' of ' + num(rows.length) + ' borrowers';
+      document.getElementById('more').hidden = shown.length >= rows.length;
+    }
+
     function histogram(node, grades, p) {
       var bins = []; for (var i = 0; i < 40; i++) bins.push(0);
       grades.forEach(function (g) { bins[Math.min(39, Math.max(0, Math.floor((g - 1) / 0.1)))]++; });
@@ -417,6 +471,7 @@
       ]);
       histogram(document.getElementById('chart-hist'), result.rows.map(function (r) { return r.grade; }), p);
       renderBook();
+      renderGrades(true);
     }
 
     syncInputs();
