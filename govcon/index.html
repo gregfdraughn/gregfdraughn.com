@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GovCon Credit Risk Dashboard | Gregory Forrest Draughn</title>
+  <meta name="description" content="Interactive dashboard for a credit-risk model of federal-contract cash flows: termination-for-convenience rates by mission domain, borrower book, walk-forward backtest and a live T4C scorer.">
+  <meta property="og:title" content="GovCon Credit Risk Dashboard | Gregory Forrest Draughn">
+  <meta property="og:url" content="https://gregfdraughn.com/govcon/">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <script>
+    try { var t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="top">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">Gregory Forrest Draughn</a>
+      <nav class="nav-links dash-nav" aria-label="Dashboard">
+        <a href="#domains">Domains</a>
+        <a href="#borrowers">Borrowers</a>
+        <a href="#backtest">Backtest</a>
+        <a href="#scorer">Scorer</a>
+        <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="dash-hero">
+      <div class="wrap">
+        <a class="back" href="../#p-govcon">&larr; Back to projects</a>
+        <p class="kicker">Project 02 &middot; Dashboard</p>
+        <h1>Credit risk for federal-contract cash flows</h1>
+        <p class="dash-lede">How likely is a government contract to be terminated for convenience (T4C), and what does that cost a lender? This dashboard covers <span data-k="n_contracts">1,178</span> non-prime defense contracts from USAspending, scored by model <span data-k="version">v3</span>.</p>
+        <div class="tiles" id="model-tiles"></div>
+      </div>
+    </section>
+
+    <!-- DOMAIN INTELLIGENCE -->
+    <section id="domains" class="dash-section">
+      <div class="wrap">
+        <div class="dash-head">
+          <h2>Domain intelligence</h2>
+          <p>Variance framing, T4C rates and expected credit loss by mission domain.</p>
+        </div>
+        <div class="tiles" id="eta-tiles"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Historical vs. predicted T4C rate by domain</h3>
+            <p>Sorted by historical rate, descending. Hover a bar for details.</p>
+          </div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="sw s-hist"></i>Historical T4C rate</span>
+            <span><i class="sw s-pred"></i>Predicted T4C rate</span>
+          </div>
+          <div class="chart" id="domain-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Domain detail</h3>
+            <p>Click any column header to sort. The default sort is expected credit loss, descending.</p>
+          </div>
+          <div class="table-scroll">
+            <table class="dt" id="domain-table">
+              <thead><tr>
+                <th data-key="label" data-type="text">Domain</th>
+                <th data-key="contracts" class="r">Contracts</th>
+                <th data-key="obligated" class="r">Obligated</th>
+                <th data-key="hist_t4c" class="r">Hist. T4C</th>
+                <th data-key="pred_t4c" class="r">Pred. T4C</th>
+                <th data-key="exp_loss" class="r">Exp. credit loss</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">Space Domain Awareness (n=12) and Advanced Manufacturing (n=69) have thin samples, so read their rates as directional, not conclusive.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- BORROWER BOOK -->
+    <section id="borrowers" class="dash-section alt">
+      <div class="wrap">
+        <div class="dash-head">
+          <h2>Borrower book</h2>
+          <p>Contract-level risk rolled up to each borrower (UEI): composite T4C probability, expected credit loss and domain concentration.</p>
+        </div>
+        <div class="tiles" id="book-tiles"></div>
+
+        <div class="grid-stack">
+          <div class="card">
+            <div class="card-head">
+              <h3>Borrowers by expected credit loss</h3>
+              <p>Number of borrowers in each portfolio credit-loss band.</p>
+            </div>
+            <div class="chart" id="loss-hist"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>Book by primary domain</h3>
+              <p>Borrowers grouped by the domain where most of their contracts sit.</p>
+            </div>
+            <div class="table-scroll">
+              <table class="dt" id="book-table">
+                <thead><tr>
+                  <th data-key="label" data-type="text">Domain</th>
+                  <th data-key="borrowers" class="r">Borrowers</th>
+                  <th data-key="obligated" class="r">Obligated</th>
+                  <th data-key="avg_t4c" class="r">Avg T4C</th>
+                  <th data-key="avg_loss" class="r">Avg exp. loss</th>
+                  <th data-key="avg_hhi" class="r">Avg HHI</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <p class="note">Individual borrower names and scores are left out of the public version.</p>
+      </div>
+    </section>
+
+    <!-- BACKTEST -->
+    <section id="backtest" class="dash-section">
+      <div class="wrap">
+        <div class="dash-head">
+          <h2>Walk-forward backtest</h2>
+          <p>Eight one-year validation folds. Each fold trains only on data available before it starts, then lends to the approved borrowers.</p>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Net return by fold</h3>
+            <p>Realized net return (dot) against the Monte Carlo p10&ndash;p90 range (bar) with the p50 tick. Hover a fold for details.</p>
+          </div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="sw s-pred"></i>Realized net return</span>
+            <span><i class="sw s-band"></i>MC p10&ndash;p90</span>
+          </div>
+          <div class="chart" id="fold-chart"></div>
+        </div>
+        <div class="card">
+          <div class="table-scroll">
+            <table class="dt static" id="fold-table">
+              <thead><tr>
+                <th>Fold</th><th>Val. start</th><th>Val. end</th>
+                <th class="r">Val. borrowers</th><th class="r">Approved</th><th class="r">Capital</th>
+                <th class="r">Pred. loss</th><th class="r">Realized loss</th><th class="r">Net return</th>
+                <th class="r">MC p10 / p50 / p90</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note"><span class="flag" aria-hidden="true">&#9888;</span> marks folds where realized loss came in above predicted loss.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCORER -->
+    <section id="scorer" class="dash-section alt">
+      <div class="wrap">
+        <div class="dash-head">
+          <h2>Live T4C scorer</h2>
+          <p>Score a contract in your browser using the stored logistic-model weights. Nothing is sent to a server.</p>
+        </div>
+        <div class="card scorer">
+          <form id="score-form" novalidate>
+            <p class="hint full">Starts at a typical contract: the dataset medians for PoP, modifications and deobligated fraction.</p>
+            <label class="full">Mission domain
+              <select name="mission_domain" id="f-domain"></select>
+            </label>
+            <label class="full">Contracting sub-agency
+              <select name="sub_agency_bucket" id="f-sub"></select>
+            </label>
+            <label>Obligated amount ($)
+              <input name="obligated" type="number" min="0" step="any" inputmode="decimal" value="2500000">
+            </label>
+            <label>Period of performance (days)
+              <input name="pop_days" type="number" min="0" step="1" inputmode="numeric" value="563">
+            </label>
+            <label>Modifications / year
+              <input name="mods_per_year" type="number" min="0" step="any" inputmode="decimal" value="3">
+            </label>
+            <label>Deobligated fraction (0&ndash;1)
+              <input name="deob_fraction" type="number" min="0" max="1" step="0.01" inputmode="decimal" value="1">
+            </label>
+          </form>
+          <div class="score-out" aria-live="polite">
+            <p class="score-label">Predicted T4C probability</p>
+            <p class="score-val" id="score-val">&mdash;</p>
+            <div class="meter" aria-hidden="true"><span id="score-bar"></span><i id="score-base"></i></div>
+            <p class="score-ctx" id="score-ctx"></p>
+          </div>
+        </div>
+        <p class="note">The scorer is the interpretable logistic baseline (balanced class weights, so scores are risk rankings rather than calibrated frequencies). The contract-level scores above come from the gradient-boosted model.</p>
+      </div>
+    </section>
+
+    <!-- NOTES -->
+    <section class="dash-section">
+      <div class="wrap notes">
+        <h2>Method &amp; caveats</h2>
+        <ul>
+          <li><b>Data.</b> USAspending award and modification history, FY2015&ndash;2022, restricted to non-prime contractors. T4C is labeled from modification action code F.</li>
+          <li><b>Domains.</b> Contracts are mapped to mission domains by PSC and NAICS code. Domain &eta;&sup2; is the share of T4C variance that domain explains, compared against the awarding agency.</li>
+          <li><b>Placeholders.</b> The T4C settlement haircut (<span data-k="haircut">30%</span>) and lending spread (<span data-k="spread">10%</span>) are assumptions, not fitted values. Backtest returns depend directly on them.</li>
+          <li><b>Scope.</b> Research and simulation only. Nothing here is investment or lending advice.</li>
+        </ul>
+        <div class="cta">
+          <a class="btn" href="../#contact">Request the methodology</a>
+          <a class="btn ghost" href="../#p-govcon">Back to projects</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+
+  <footer class="footer">
+    <div class="wrap">&copy; <span id="year">2026</span> Gregory Forrest Draughn &middot; <a href="../">gregfdraughn.com</a></div>
+  </footer>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
