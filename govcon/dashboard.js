@@ -1,8 +1,15 @@
+/* SBIR Lendability Book — page logic. Credit arithmetic lives in sim.js (v4's own
+   simulator, unchanged): BANDS, bandFor, lossProbability, expectedCreditLoss,
+   scoreBorrower, simulate, normalizeWeights. */
 (function () {
+  'use strict';
   var root = document.documentElement;
   var NS = 'http://www.w3.org/2000/svg';
+  var SHORT = { 'Office For Chemical And Biological Defense': 'Chem-Bio Defense', 'Defense Logistics Agency': 'DLA', 'Arpa-E': 'ARPA-E',
+    'Defense Health Agency': 'DHA', 'Missile Defense Agency': 'MDA', 'Defense Advanced Research Projects Agency': 'DARPA',
+    'Defense Threat Reduction Agency': 'DTRA', 'Special Operations Command': 'SOCOM' };
+  var BAND_C = { Strong: 'var(--b-strong)', Adequate: 'var(--b-adequate)', Watch: 'var(--b-watch)', Decline: 'var(--b-decline)' };
 
-  // Theme toggle (same behavior as the main site)
   document.querySelector('.theme-toggle').addEventListener('click', function () {
     var dark = root.dataset.theme ? root.dataset.theme === 'dark'
       : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -12,315 +19,414 @@
   });
   document.getElementById('year').textContent = new Date().getFullYear();
 
-  // ---------- formatting ----------
-  function pct(v, d) { return (v * 100).toFixed(d == null ? 1 : d) + '%'; }
-  function money(v) {
-    var a = Math.abs(v);
-    if (a >= 1e9) return '$' + (v / 1e9).toFixed(1) + 'B';
-    if (a >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
-    if (a >= 1e3) return '$' + (v / 1e3).toFixed(1) + 'K';
-    return '$' + v.toFixed(0);
-  }
-  function int(v) { return Math.round(v).toLocaleString('en-US'); }
-  function date(s) {
-    var d = new Date(s + 'T00:00:00');
-    return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  }
+  // ---------- helpers ----------
+  function pct(x, d) { return (100 * x).toFixed(d == null ? 1 : d) + '%'; }
+  function num(x) { return Math.round(x).toLocaleString('en-US'); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function el(tag, attrs, parent) {
     var n = document.createElementNS(NS, tag);
     for (var k in attrs) n.setAttribute(k, attrs[k]);
     if (parent) parent.appendChild(n);
     return n;
   }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function text(parent, x, y, s, attrs) {
+    var a = { x: x, y: y }; for (var k in attrs) a[k] = attrs[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  function svgFor(W, H, label) {
+    return el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': label });
+  }
+  function widthOf(node) {
+    var cs = getComputedStyle(node);
+    var w = node.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return Math.max(280, Math.min(w || 700, 1100));
+  }
+  function colPath(x, y, w, h) {   // 4px rounded data-end, square at the baseline
+    var r = Math.min(4, w / 2, h);
+    return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
+      'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
+  }
+  function rowPath(x, y, w, h) {
+    var r = Math.min(4, h / 2, w);
+    return 'M' + x + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) +
+      'V' + (y + h - r) + 'Q' + (x + w) + ',' + (y + h) + ' ' + (x + w - r) + ',' + (y + h) + 'H' + x + 'Z';
+  }
 
   // ---------- tooltip ----------
   var tip = document.getElementById('tip');
-  function showTip(html, x, y) {
-    tip.innerHTML = html;
-    tip.hidden = false;
+  function place(e) {
     var w = tip.offsetWidth, h = tip.offsetHeight;
-    var left = Math.min(x + 14, window.innerWidth - w - 8);
-    var top = y - h - 12 < 8 ? y + 16 : y - h - 12;
-    tip.style.left = Math.max(8, left) + 'px';
-    tip.style.top = top + 'px';
+    var x = e.clientX + 14, y = e.clientY - h - 12;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - 14;
+    if (y < 8) y = e.clientY + 16;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = y + 'px';
   }
-  function hideTip() { tip.hidden = true; }
-  function bindTip(target, htmlFn) {
-    function move(e) { target.classList.add('on'); showTip(htmlFn(), e.clientX, e.clientY); }
-    target.addEventListener('mousemove', move);
-    target.addEventListener('mouseleave', function () { target.classList.remove('on'); hideTip(); });
-    target.addEventListener('touchstart', function (e) {
-      var t = e.touches[0]; move({ clientX: t.clientX, clientY: t.clientY });
-    }, { passive: true });
+  function bindTip(node, html) {
+    function show(e) { node.classList.add('on'); tip.innerHTML = typeof html === 'function' ? html() : html; tip.hidden = false; place(e); }
+    node.addEventListener('pointerenter', show);
+    node.addEventListener('pointermove', place);
+    node.addEventListener('pointerleave', function () { node.classList.remove('on'); tip.hidden = true; });
   }
-  document.addEventListener('scroll', hideTip, { passive: true });
+  document.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+  function row(color, s) { return '<span class="row">' + (color ? '<i class="sw" style="background:' + color + '"></i>' : '') + s + '</span>'; }
 
-  // ---------- tiles ----------
-  function tiles(id, list) {
-    document.getElementById(id).innerHTML = list.map(function (t) {
-      return '<div class="tile"><p class="t-label">' + t[0] + '</p><p class="t-val' + (t[3] ? ' text' : '') + '">' +
-        t[1] + '</p><p class="t-sub">' + t[2] + '</p></div>';
-    }).join('');
-  }
-
-  // ---------- sortable table ----------
-  function sortable(table, rows, cols, defaultKey) {
-    var tbody = table.querySelector('tbody');
-    var ths = table.querySelectorAll('th');
-    var state = { key: defaultKey, dir: -1 };
-    function render() {
-      var r = rows.slice().sort(function (a, b) {
-        var x = a[state.key], y = b[state.key];
-        if (typeof x === 'string') return state.dir * x.localeCompare(y);
-        return state.dir * (x - y);
+  // ---------- generic charts ----------
+  // groups: [{label, values:[..], colors?:[..], tip}] ; series: [{name, color}]
+  function columns(node, groups, series, o) {
+    var W = widthOf(node), narrow = W < 620;
+    var rotate = o.rotate && W < (o.rotateAt || 620);
+    var m = { t: 22, r: 8, b: rotate ? (narrow ? 110 : 92) : (o.xLabel ? 48 : 32), l: rotate ? 84 : 46 };
+    var H = (o.height || 300) + (rotate ? 50 : 0), iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var s = svgFor(W, H, o.label);
+    var Y = function (v) { return m.t + ih - (v / o.yMax) * ih; };
+    o.yTicks.forEach(function (v) {
+      el('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: v === 0 ? 'base' : 'grid' }, s);
+      text(s, m.l - 8, Y(v) + 4, o.yFmt(v), { 'text-anchor': 'end' });
+    });
+    var slot = iw / groups.length, k = Math.max(1, groups[0] ? groups[0].values.length : series.length);
+    var bw = Math.max(2, Math.min(o.maxBar || 56, (slot * (o.fill || 0.78) - 2 * (k - 1)) / k));
+    groups.forEach(function (g, i) {
+      var cx = m.l + slot * i + slot / 2, x0 = cx - (bw * k + 2 * (k - 1)) / 2;
+      var hit = el('rect', { x: m.l + slot * i, y: m.t, width: slot, height: ih, class: 'hit' }, s);
+      g.values.forEach(function (v, j) {
+        var h = Y(0) - Y(Math.min(v, o.yMax));
+        if (h > 0.5) el('path', { d: colPath(x0 + j * (bw + 2), Y(Math.min(v, o.yMax)), bw, h), fill: g.colors ? g.colors[j] : series[j].color, 'pointer-events': 'none' }, s);
+        if (o.valueLabels && (!narrow || k === 1)) text(s, x0 + j * (bw + 2) + bw / 2, Y(v) - 6, o.valueFmt(v), { 'text-anchor': 'middle', class: 'val' });
       });
-      tbody.innerHTML = r.map(function (row) {
-        return '<tr>' + cols.map(function (c) {
-          return '<td' + (c.r ? ' class="r"' : '') + '>' + c.f(row[c.k]) + '</td>';
-        }).join('') + '</tr>';
+      if (g.label) {
+        if (rotate) {
+          var ty = Y(0) + 14;
+          text(s, cx, ty, g.label, { 'text-anchor': 'end', class: 'lbl', transform: 'rotate(-35 ' + cx + ' ' + ty + ')' });
+        } else {
+          text(s, cx, Y(0) + 20, g.label, { 'text-anchor': 'middle', class: 'lbl' });
+        }
+      }
+      if (g.tip) bindTip(hit, g.tip);
+    });
+    if (o.xLabel) text(s, m.l + iw / 2, H - 6, o.xLabel, { 'text-anchor': 'middle' });
+    node.replaceChildren(s);
+    return { svg: s, Y: Y, m: m, W: W, H: H };
+  }
+
+  function hbars(node, items, o) {
+    var W = widthOf(node), left = Math.min(o.left || 160, W * 0.45), right = 92, rowH = 42;
+    var H = items.length * rowH + 8;
+    var s = svgFor(W, H, o.label);
+    var max = o.max || Math.max.apply(null, items.map(function (d) { return d.value; })) || 1;
+    el('line', { x1: left, x2: left, y1: 0, y2: H, class: 'base' }, s);
+    items.forEach(function (d, i) {
+      var y = 4 + i * rowH, bh = 22, by = y + (rowH - bh) / 2;
+      text(s, left - 10, by + bh / 2 + 4, d.label, { 'text-anchor': 'end', class: 'lbl' });
+      var w = Math.max(0, (W - left - right) * d.value / max);
+      if (w > 0.5) el('path', { d: rowPath(left, by, w, bh), fill: d.color }, s);
+      text(s, left + w + 8, by + bh / 2 + 4, d.text, { class: 'val' });
+      var hit = el('rect', { x: 0, y: y, width: W, height: rowH, class: 'hit' }, s);
+      bindTip(hit, d.tip);
+    });
+    node.replaceChildren(s);
+  }
+
+  // ---------- data ----------
+  fetch('data.json').then(function (r) { return r.json(); }).then(init).catch(function (err) {
+    document.getElementById('overview').insertAdjacentHTML('afterbegin', '<p class="foot">The dashboard data could not be loaded. Please refresh the page.</p>');
+    if (window.console) console.error(err);
+  });
+
+  function init(D) {
+    var H = D.headline;
+    var F = ['p1', 'p1Lab', 'conv', 'p2Lab', 'grad', 'agencies', 'topics', 'firstYear', 'lastYear', 'pConv', 'pGrad', 'pConc', 'pExec'];
+    var BOOK = D.borrowers.map(function (r) {
+      var o = {}; F.forEach(function (k, i) { o[k] = r[i]; });
+      o.pillars = { conversion: o.pConv, graduation: o.pGrad, concentration: o.pConc, execution: o.pExec };
+      return o;
+    });
+    var DEFAULTS = JSON.parse(JSON.stringify(D.params));
+    var params = JSON.parse(JSON.stringify(DEFAULTS));
+    var result;
+
+    document.getElementById('prov').innerHTML = 'Model v4 &middot; built ' + esc(D.provenance.built) +
+      ' &middot; commit <span class="mono">' + esc(D.provenance.commit) + '</span> &middot; SBIR file SHA-256 <span class="mono">' + esc(D.provenance.sbir_sha256) + '</span>';
+    document.querySelectorAll('[data-n="borrowers"]').forEach(function (n) { n.textContent = num(BOOK.length); });
+    document.querySelectorAll('[data-n="tier12"]').forEach(function (n) { n.textContent = pct(H.tier12Share); });
+
+    function kpis(id, items) {
+      document.getElementById(id).innerHTML = items.map(function (t) {
+        return '<div class="kpi"><span class="l">' + t[0] + '</span><span class="v' + (t[3] ? ' text' : '') + '">' + t[1] + '</span><span class="n">' + (t[2] || '') + '</span></div>';
       }).join('');
-      ths.forEach(function (th) {
-        th.removeAttribute('aria-sort');
-        if (th.dataset.key === state.key) th.setAttribute('aria-sort', state.dir > 0 ? 'ascending' : 'descending');
+    }
+
+    // ----- static sections -----
+    kpis('kpi-conversion', [
+      ['Phase I awards labeled', num(H.phase1Labelable), 'of ' + num(H.phase1Total) + ' in the universe'],
+      ['Conversion rate', pct(H.conversionRate), 'Phase I &rarr; matched Phase II'],
+      ['Matched by tracking number', pct(H.tier12Share), 'lineage tiers 1&ndash;2'],
+      ['Holdout AUC', H.auc.toFixed(3), 'PR-AUC ' + H.prAuc.toFixed(3) + ' &middot; F1 ' + H.f1.toFixed(3)]
+    ]);
+    kpis('kpi-graduation', [
+      ['Phase II awards labeled', num(H.phase2Labelable), 'five-year window inside FY2008+ contract data'],
+      ['Graduation rate', pct(H.graduationRate), 'new non-SBIR contract &ge; $1M'],
+      ['Explicit Phase III', num(H.explicitPhase3), 'FPDS research code SR3 or ST3']
+    ]);
+    document.getElementById('gate3').innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>' +
+      '<div><b>Gate 3 failed, so grades are for firms, not segments.</b> The conversion model orders branches at Spearman &rho; ' + H.gate3Rho.toFixed(2) +
+      ' against a ' + H.gate3Threshold.toFixed(2) + ' bar, and branch order is unstable even in the raw history. Don&rsquo;t price or allocate by agency, branch or topic from these grades.</div>';
+    document.getElementById('seg-sub').textContent = '30% holdout, branches with at least 30 awards, sorted by realized rate. Spearman ρ = ' +
+      H.gate3Rho.toFixed(2) + ' against the ' + H.gate3Threshold.toFixed(2) + ' release gate.';
+    document.getElementById('model-sub').textContent = 'Logistic regression on ' + num(H.phase1Labelable) +
+      ' labeled awards, 70/30 split. Regime indicators (COVID, Ukraine, election year) are fitted, then zeroed for every prediction.';
+    (function () {
+      var rows = D.coefficients, max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.coef); }));
+      function name(f) {
+        return f.replace(/^num__/, '').replace(/^cat__topic_family_bucket_/, 'solicitation round ').replace(/^cat__/, '').replace(/_/g, ' ')
+          .replace(/^(branch|agency) (.+)$/, function (m0, k, v) { return k + ' ' + (v.length > 4 ? v.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }).replace(/\bOf\b/g, 'of').replace(/\bThe\b/g, 'the') : v); });
+      }
+      document.getElementById('coef-table').innerHTML = '<thead><tr><th>Feature</th><th class="num">Coefficient</th><th class="bar-col"><span class="sr">Direction</span></th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var w = 50 * Math.abs(r.coef) / max, pos = r.coef >= 0;
+          return '<tr><td>' + esc(name(r.feature)) + '</td><td class="num">' + (pos ? '+' : '−') + Math.abs(r.coef).toFixed(2) +
+            '</td><td><div class="coef-bar"><i style="background:' + (pos ? 'var(--s-a)' : 'var(--s-b)') + ';' + (pos ? 'left:50%' : 'right:50%') + ';width:' + w + '%"></i><b></b></div></td></tr>';
+        }).join('') + '</tbody>';
+    })();
+
+    function drawStatic() {
+      var cNode = document.getElementById('chart-cohorts'), cNarrow = widthOf(cNode) < 620;
+      columns(cNode, D.cohorts.filter(function (c) { return c.n >= 30; }).map(function (c) {
+        return { label: (c.year % (cNarrow ? 5 : 2)) ? '' : String(c.year), values: [c.rate],
+          tip: '<b>FY' + c.year + ' cohort</b>' + row('var(--s-a)', pct(c.rate) + ' converted') + row('', num(c.n) + ' labeled awards') };
+      }), [{ name: 'Conversion', color: 'var(--s-a)' }], {
+        label: 'Conversion rate by Phase I award year', yMax: 0.6, yTicks: [0, 0.2, 0.4, 0.6],
+        yFmt: function (v) { return pct(v, 0); }, maxBar: 28, height: 260
+      });
+
+      var segs = D.segments.slice().sort(function (a, b) { return b.realized - a.realized; });
+      columns(document.getElementById('chart-segments'), segs.map(function (g) {
+        return { label: SHORT[g.name] || g.name, values: [g.realized, g.predicted],
+          tip: '<b>' + esc(g.name) + '</b>' + row('var(--s-a)', 'Realized ' + pct(g.realized)) + row('var(--s-b)', 'Predicted ' + pct(g.predicted)) + row('', num(g.n) + ' holdout awards') };
+      }), [{ name: 'Realized', color: 'var(--s-a)' }, { name: 'Predicted', color: 'var(--s-b)' }], {
+        label: 'Predicted and realized conversion rate by branch, sorted by realized rate', yMax: 0.8, yTicks: [0, 0.2, 0.4, 0.6, 0.8],
+        yFmt: function (v) { return pct(v, 0); }, rotate: true, rotateAt: 900, height: 300
+      });
+
+      hbars(document.getElementById('chart-tiers'), D.tiers.map(function (t) {
+        return { label: 'Tier ' + t.tier + ' · ' + t.evidence, value: t.matches, color: t.accepted ? 'var(--s-b)' : 'var(--muted-bar)',
+          text: t.accepted ? num(t.matches) : 'rejected',
+          tip: '<b>Tier ' + t.tier + ': ' + esc(t.evidence) + '</b>' + row('', num(t.matches) + ' matches') + row('', t.accepted ? 'Counts as a conversion' : 'Rejected: no evidence it is the same project') };
+      }), { label: 'Matches by lineage evidence tier', left: 170 });
+
+      columns(document.getElementById('chart-grad'), D.graduationBySize.map(function (g) {
+        return { label: g.bucket, values: [g.rate, g.phase3],
+          tip: '<b>' + g.bucket + ' Phase II per firm</b>' + row('var(--s-a)', pct(g.rate) + ' graduated') + row('var(--s-b)', pct(g.phase3) + ' explicit Phase III') + row('', num(g.n) + ' Phase II awards') };
+      }), [{ name: 'Graduated', color: 'var(--s-a)' }, { name: 'Explicit Phase III', color: 'var(--s-b)' }], {
+        label: 'Graduation rate by number of Phase II awards the firm holds', yMax: 1, yTicks: [0, 0.25, 0.5, 0.75, 1],
+        yFmt: function (v) { return pct(v, 0); }, valueLabels: true, valueFmt: function (v) { return pct(v, 0); },
+        xLabel: 'Phase II awards held by the firm', height: 300
       });
     }
-    ths.forEach(function (th) {
+
+    // ----- simulator controls (same fields and ranges as the v4 dashboard) -----
+    var FIELDS = [
+      ['Pillar weights (normalized to 100%)', [
+        ['w-conv', 'Conversion', ['weights', 'conversion'], 0, 1, 0.01, 'w'],
+        ['w-grad', 'Graduation', ['weights', 'graduation'], 0, 1, 0.01, 'w'],
+        ['w-conc', 'Concentration', ['weights', 'concentration'], 0, 1, 0.01, 'w'],
+        ['w-exec', 'Execution', ['weights', 'execution'], 0, 1, 0.01, 'w']]],
+      ['Band thresholds (grade)', [
+        ['b-strong', 'Strong at or above', ['bandStrong'], 1, 5, 0.05, 'g'],
+        ['b-adequate', 'Adequate at or above', ['bandAdequate'], 1, 5, 0.05, 'g'],
+        ['b-watch', 'Watch at or above', ['bandWatch'], 1, 5, 0.05, 'g']]],
+      ['Loss probability', [
+        ['p-base', 'Baseline P(loss)', ['baselineLoss'], 0, 0.3, 0.001, 'p'],
+        ['m-strong', 'Strong multiplier', ['multipliers', 'Strong'], 0, 5, 0.1, 'x'],
+        ['m-adequate', 'Adequate multiplier', ['multipliers', 'Adequate'], 0, 5, 0.1, 'x'],
+        ['m-watch', 'Watch multiplier', ['multipliers', 'Watch'], 0, 5, 0.1, 'x'],
+        ['m-decline', 'Decline multiplier', ['multipliers', 'Decline'], 0, 5, 0.1, 'x'],
+        ['m-down', 'Downside multiplier', ['downsideMultiplier'], 1, 4, 0.1, 'x']]],
+      ['Recovery and pricing', [
+        ['h-base', 'Settlement haircut', ['haircut'], 0, 1, 0.01, 'p'],
+        ['h-pess', 'Downside haircut', ['haircutPessimistic'], 0, 1, 0.01, 'p'],
+        ['es', 'Expected shortfall', ['shortfall'], 0, 0.2, 0.001, 'p'],
+        ['spread', 'Lending spread', ['spread'], 0, 0.3, 0.0025, 'p']]]
+    ];
+    function getP(path, obj) { return path.length === 1 ? obj[path[0]] : obj[path[0]][path[1]]; }
+    function setP(path, v) { if (path.length === 1) params[path[0]] = v; else params[path[0]][path[1]] = v; }
+    function fmtField(kind, v) { return kind === 'p' ? pct(v, v < 0.1 ? 1 : 0) : kind === 'x' ? v.toFixed(1) + '×' : kind === 'w' ? pct(v, 0) : v.toFixed(2); }
+    document.getElementById('fields').innerHTML = FIELDS.map(function (grp) {
+      return '<fieldset><legend>' + esc(grp[0]) + '</legend>' + grp[1].map(function (f) {
+        return '<div class="field"><label for="' + f[0] + '">' + esc(f[1]) + '</label><output id="' + f[0] + '-o" for="' + f[0] + '"></output>' +
+          '<input type="range" id="' + f[0] + '" min="' + f[3] + '" max="' + f[4] + '" step="' + f[5] + '"></div>';
+      }).join('') + '</fieldset>';
+    }).join('');
+    function syncInputs() { FIELDS.forEach(function (g) { g[1].forEach(function (f) { document.getElementById(f[0]).value = getP(f[2], params); }); }); }
+    FIELDS.forEach(function (g) { g[1].forEach(function (f) {
+      document.getElementById(f[0]).addEventListener('input', function (e) { setP(f[2], parseFloat(e.target.value)); recompute(); });
+    }); });
+    document.getElementById('reset').addEventListener('click', function () { params = JSON.parse(JSON.stringify(DEFAULTS)); syncInputs(); recompute(); });
+    function effective() { var p = JSON.parse(JSON.stringify(params)); p.weights = normalizeWeights(p.weights); return p; }
+    function modified() { return JSON.stringify(params) !== JSON.stringify(DEFAULTS); }
+
+    // Self-check: v4's simulator at the model defaults must reproduce every published band.
+    var check0 = simulate(BOOK.map(function (b) { return b.pillars; }), effective());
+    var agree = check0.rows.filter(function (r, i) { return r.band === D.publishedBands[i]; }).length;
+
+    function scenarioRows(p) {
+      return BANDS.map(function (b) {
+        var pl = lossProbability(b, p), pd = Math.min(pl * p.downsideMultiplier, p.maxLoss);
+        var be = expectedCreditLoss(pl, p.shortfall, p.haircut), de = expectedCreditLoss(pd, p.shortfall, p.haircutPessimistic);
+        return { band: b, pLoss: pl, baseEcl: be, baseNet: p.spread - be, downNet: p.spread - de, breakeven: de };
+      });
+    }
+    function pill(b) { return '<span class="pill" style="--c:' + BAND_C[b] + '">' + b + '</span>'; }
+    function scenarioTable(id, p) {
+      document.getElementById(id).innerHTML = '<thead><tr><th>Band</th><th class="num">P(loss)</th><th class="num">Expected loss</th><th class="num">Net, base</th><th class="num">Net, downside</th><th class="num">Break-even</th></tr></thead><tbody>' +
+        scenarioRows(p).map(function (r) {
+          return '<tr><td>' + pill(r.band) + '</td><td class="num">' + pct(r.pLoss) + '</td><td class="num">' + pct(r.baseEcl) +
+            '</td><td class="num">' + pct(r.baseNet) + '</td><td class="num">' + pct(r.downNet) + '</td><td class="num">' + pct(r.breakeven) + '</td></tr>';
+        }).join('') + '</tbody>';
+    }
+
+    // ----- borrower book: aggregates over the current grades -----
+    var bookSort = { key: 'bandIdx', dir: 1 };
+    var fAg = document.getElementById('f-ag'), fP1 = document.getElementById('f-p1'), fYr = document.getElementById('f-yr');
+    [fAg, fP1, fYr].forEach(function (n) { n.addEventListener('input', renderBook); });
+    document.querySelectorAll('#book-table th').forEach(function (th) {
       th.tabIndex = 0;
       function go() {
         var k = th.dataset.key;
-        if (state.key === k) state.dir = -state.dir;
-        else { state.key = k; state.dir = th.dataset.type === 'text' ? 1 : -1; }
-        render();
+        if (bookSort.key === k) bookSort.dir = -bookSort.dir; else { bookSort.key = k; bookSort.dir = k === 'bandIdx' ? 1 : -1; }
+        renderBook();
       }
       th.addEventListener('click', go);
       th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     });
-    render();
-  }
-
-  // ---------- charts ----------
-  function niceMax(v, step) { return Math.ceil(v / step) * step; }
-  function chartWidth(node) { return Math.max(node.clientWidth || 640, 320); }
-
-  function domainChart(node, domains) {
-    var data = domains.slice().sort(function (a, b) { return b.hist_t4c - a.hist_t4c; });
-    var W = chartWidth(node), narrow = W < 560;
-    var m = { t: 18, r: 8, b: narrow ? 70 : 44, l: narrow ? 52 : 40 };
-    var H = narrow ? 300 : 330, iw = W - m.l - m.r, ih = H - m.t - m.b;
-    var max = niceMax(Math.max.apply(null, data.map(function (d) { return Math.max(d.hist_t4c, d.pred_t4c); })), 0.05);
-    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Grouped bar chart of historical versus predicted T4C rate for each mission domain' });
-    var y = function (v) { return m.t + ih - (v / max) * ih; };
-    for (var t = 0; t <= max + 1e-9; t += 0.05) {
-      el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? 'axis' : 'gridline' }, svg);
-      el('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, svg).textContent = Math.round(t * 100) + '%';
+    function filtered() {
+      var ag = +fAg.value, p1 = +fP1.value, yr = +fYr.value;
+      return BOOK.filter(function (b) {
+        return b.p1 >= p1 && b.lastYear >= yr && (ag === 0 || (ag === 1 ? b.agencies === 1 : b.agencies >= ag));
+      });
     }
-    var band = iw / data.length, bw = Math.min(30, band * 0.32), gap = 2;
-    data.forEach(function (d, i) {
-      var cx = m.l + band * i + band / 2;
-      var hit = el('rect', { x: m.l + band * i, y: m.t, width: band, height: ih, class: 'hit' }, svg);
-      [['hist_t4c', 'm-hist', -1], ['pred_t4c', 'm-pred', 1]].forEach(function (s) {
-        var v = d[s[0]], h = Math.max(0, y(0) - y(v));
-        var x = s[2] < 0 ? cx - gap / 2 - bw : cx + gap / 2;
-        if (h > 0) el('path', { d: topRounded(x, y(v), bw, h, 4), class: s[1], 'pointer-events': 'none' }, svg);
+    function mean(a, f) { return a.length ? a.reduce(function (s, x) { return s + f(x); }, 0) / a.length : NaN; }
+    function median(a) { if (!a.length) return NaN; var s = a.slice().sort(function (x, y) { return x - y; }), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }
+    function renderBook() {
+      document.getElementById('f-p1-o').textContent = fP1.value === '1' ? 'Any' : fP1.value + '+';
+      document.getElementById('f-yr-o').textContent = 'FY' + fYr.value;
+      var rows = filtered();
+      var sa = rows.filter(function (b) { return b.r.band === 'Strong' || b.r.band === 'Adequate'; }).length;
+      kpis('kpi-book', [
+        ['Borrowers', num(rows.length), rows.length === BOOK.length ? 'active since FY' + H.activeSince : 'of ' + num(BOOK.length) + ' match the filters'],
+        ['Average grade', rows.length ? mean(rows, function (b) { return b.r.grade; }).toFixed(2) : '—', 'on the 1.0&ndash;5.0 scale'],
+        ['Strong + Adequate', rows.length ? pct(sa / rows.length) : '—', num(sa) + ' borrowers'],
+        ['Median break-even spread', rows.length ? pct(median(rows.map(function (b) { return b.r.breakeven; }))) : '—', 'downside case, per borrower']
+      ]);
+      var agg = BANDS.map(function (band, i) {
+        var g = rows.filter(function (b) { return b.r.band === band; });
+        return { band: band, bandIdx: i, n: g.length, grade: mean(g, function (b) { return b.r.grade; }),
+          conv: mean(g, function (b) { return b.conv; }), grad: mean(g, function (b) { return b.grad; }),
+          p1: mean(g, function (b) { return b.p1; }), agencies: mean(g, function (b) { return b.agencies; }),
+          breakeven: mean(g, function (b) { return b.r.breakeven; }),
+          pillars: ['pConv', 'pGrad', 'pConc', 'pExec'].map(function (k) { return mean(g, function (b) { return b[k]; }); }) };
       });
-      var lab = el('text', { x: cx, y: y(0) + 16, 'text-anchor': narrow ? 'end' : 'middle' }, svg);
-      lab.textContent = shortLabel(d.label);
-      if (narrow) lab.setAttribute('transform', 'rotate(-40 ' + cx + ' ' + (y(0) + 12) + ')');
-      bindTip(hit, function () {
-        return '<b>' + esc(d.label) + '</b>' +
-          '<span class="row"><i class="sw s-hist"></i>Historical ' + pct(d.hist_t4c) + '</span>' +
-          '<span class="row"><i class="sw s-pred"></i>Predicted ' + pct(d.pred_t4c) + '</span>' +
-          '<span class="row">' + int(d.contracts) + ' contracts</span>';
+      var sorted = agg.slice().sort(function (a, b) {
+        var x = a[bookSort.key], y = b[bookSort.key];
+        x = isNaN(x) ? -Infinity : x; y = isNaN(y) ? -Infinity : y;
+        return (x - y) * bookSort.dir;
       });
-    });
-    node.innerHTML = ''; node.appendChild(svg);
-  }
-  function shortLabel(s) {
-    return { 'Advanced Manufacturing': 'Adv. Mfg.', 'Space Domain Awareness': 'Space Domain' }[s] || s;
-  }
-  function topRounded(x, y, w, h, r) {
-    r = Math.min(r, w / 2, h);
-    return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
-      'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
-  }
+      function f(v, fmt) { return isNaN(v) ? '—' : fmt(v); }
+      document.querySelector('#book-table tbody').innerHTML = sorted.map(function (a) {
+        return '<tr><td>' + pill(a.band) + '</td><td class="num">' + num(a.n) + '</td><td class="num">' + f(a.grade, function (v) { return v.toFixed(2); }) +
+          '</td><td class="num">' + f(a.conv, pct) + '</td><td class="num">' + f(a.grad, pct) + '</td><td class="num">' + f(a.p1, function (v) { return v.toFixed(1); }) +
+          '</td><td class="num">' + f(a.agencies, function (v) { return v.toFixed(1); }) + '</td><td class="num">' + f(a.breakeven, pct) + '</td></tr>';
+      }).join('');
+      document.querySelectorAll('#book-table th').forEach(function (th) {
+        th.removeAttribute('aria-sort');
+        if (th.dataset.key === bookSort.key) th.setAttribute('aria-sort', bookSort.dir > 0 ? 'ascending' : 'descending');
+      });
 
-  function histChart(node, hist, unitLabel) {
-    var W = chartWidth(node), H = 250, m = { t: 22, r: 8, b: 40, l: 36 };
-    var iw = W - m.l - m.r, ih = H - m.t - m.b;
-    var max = niceMax(Math.max.apply(null, hist.counts), 25);
-    var step = max <= 100 ? 25 : 50;
-    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Histogram of borrowers by expected credit loss' });
-    var y = function (v) { return m.t + ih - (v / max) * ih; };
-    for (var t = 0; t <= max; t += step) {
-      el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? 'axis' : 'gridline' }, svg);
-      el('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, svg).textContent = t;
+      var present = agg.filter(function (a) { return a.n > 0; });
+      var node = document.getElementById('chart-pillars');
+      if (!present.length) { node.innerHTML = '<p class="foot">No borrowers match the filters.</p>'; return; }
+      var names = ['Conversion', 'Graduation', 'Concentration', 'Execution'];
+      var holder = document.createElement('div');
+      node.replaceChildren(holder);
+      holder.style.minHeight = '1px';
+      columns(holder, names.map(function (nm, i) {
+        return { label: widthOf(node) < 560 ? nm.slice(0, 4) + '.' : nm, values: present.map(function (a) { return a.pillars[i]; }), colors: present.map(function (a) { return BAND_C[a.band]; }),
+          tip: '<b>' + nm + ' pillar</b>' + present.map(function (a) { return row(BAND_C[a.band], a.band + ' ' + a.pillars[i].toFixed(2) + ' (n=' + num(a.n) + ')'); }).join('') };
+      }), present.map(function (a) { return { name: a.band, color: BAND_C[a.band] }; }), {
+        label: 'Average pillar score by band', yMax: 5, yTicks: [0, 1, 2, 3, 4, 5], yFmt: function (v) { return v.toFixed(0); }, maxBar: 34, height: 260
+      });
+      node.insertAdjacentHTML('afterbegin', '<div class="legend">' + present.map(function (a) {
+        return '<span><i class="sw" style="background:' + BAND_C[a.band] + '"></i>' + a.band + ' (' + num(a.n) + ')</span>';
+      }).join('') + '</div>');
     }
-    var n = hist.counts.length, band = iw / n;
-    var peak = hist.counts.indexOf(Math.max.apply(null, hist.counts));
-    hist.counts.forEach(function (c, i) {
-      var x = m.l + band * i;
-      var hit = el('rect', { x: x, y: m.t, width: band, height: ih, class: 'hit' }, svg);
-      var h = y(0) - y(c);
-      if (h > 0) el('path', { d: topRounded(x + 1, y(c), band - 2, h, 4), class: 'm-bar', 'pointer-events': 'none' }, svg);
-      if (i === peak) el('text', { x: x + band / 2, y: y(c) - 6, 'text-anchor': 'middle', class: 'val' }, svg).textContent = c;
-      if (i % 2 === 0 || n <= 6) el('text', { x: x, y: y(0) + 16, 'text-anchor': 'middle' }, svg).textContent = pct(hist.edges[i], 0);
-      var lo = hist.edges[i], hi = hist.edges[i + 1];
-      bindTip(hit, function () {
-        return '<b>' + pct(lo, 0) + '&ndash;' + pct(hi, 0) + ' ' + unitLabel + '</b><span class="row">' + c + ' borrowers</span>';
-      });
-    });
-    el('text', { x: W - m.r, y: y(0) + 16, 'text-anchor': 'end' }, svg).textContent = pct(hist.edges[n], 0);
-    node.innerHTML = ''; node.appendChild(svg);
-  }
 
-  function foldChart(node, folds) {
-    var W = chartWidth(node), H = 280, m = { t: 18, r: 8, b: 40, l: 40 };
-    var iw = W - m.l - m.r, ih = H - m.t - m.b;
-    var all = [];
-    folds.forEach(function (f) { all.push(f.p10, f.p90, f.net_return); });
-    var max = niceMax(Math.max.apply(null, all), 0.02);
-    var min = Math.max(0, Math.floor(Math.min.apply(null, all) / 0.02) * 0.02 - 0.02);
-    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Realized net return by fold against Monte Carlo p10 to p90 range' });
-    var y = function (v) { return m.t + ih - ((v - min) / (max - min)) * ih; };
-    for (var t = min; t <= max + 1e-9; t += 0.02) {
-      el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: Math.abs(t - min) < 1e-9 ? 'axis' : 'gridline' }, svg);
-      el('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, svg).textContent = Math.round(t * 100) + '%';
+    function histogram(node, grades, p) {
+      var bins = []; for (var i = 0; i < 40; i++) bins.push(0);
+      grades.forEach(function (g) { bins[Math.min(39, Math.max(0, Math.floor((g - 1) / 0.1)))]++; });
+      var max = Math.max.apply(null, bins) || 1, yMax = Math.ceil(max / 100) * 100 || 10;
+      var c = columns(node, bins.map(function (n, i) {
+        var g0 = 1 + i * 0.1, band = bandFor(g0 + 0.05, p);
+        return { label: '', values: [n], colors: [BAND_C[band]],
+          tip: '<b>Grade ' + g0.toFixed(1) + '&ndash;' + (g0 + 0.1).toFixed(1) + '</b>' + row(BAND_C[band], band) + row('', num(n) + ' borrowers') };
+      }), [{ name: 'Borrowers', color: 'var(--b-watch)' }], {
+        label: 'Distribution of Lendability Grades', yMax: yMax, yTicks: [0, yMax / 2, yMax], yFmt: num, maxBar: 40, fill: 0.92, height: 260
+      });
+      var X = function (g) { return c.m.l + (g - 1) / 4 * (c.W - c.m.l - c.m.r); };
+      [1, 2, 3, 4, 5].forEach(function (g) { text(c.svg, X(g), c.Y(0) + 20, g.toFixed(1), { 'text-anchor': g === 1 ? 'start' : g === 5 ? 'end' : 'middle' }); });
+      [['Watch', p.bandWatch], ['Adequate', p.bandAdequate], ['Strong', p.bandStrong]].forEach(function (b) {
+        el('line', { x1: X(b[1]), x2: X(b[1]), y1: c.m.t - 8, y2: c.Y(0), class: 'thr' }, c.svg);
+        text(c.svg, X(b[1]) + 4, c.m.t - 2, c.W < 560 ? b[0].charAt(0) : b[0] + ' ' + b[1].toFixed(1), { class: 'lbl' });
+      });
     }
-    var band = iw / folds.length, bw = Math.min(18, band * 0.3);
-    folds.forEach(function (f, i) {
-      var cx = m.l + band * i + band / 2;
-      var hit = el('rect', { x: m.l + band * i, y: m.t, width: band, height: ih, class: 'hit' }, svg);
-      var top = y(f.p90), bot = y(f.p10);
-      el('rect', { x: cx - bw / 2, y: top, width: bw, height: Math.max(4, bot - top), rx: 3, class: 'm-band', 'pointer-events': 'none' }, svg);
-      el('line', { x1: cx - bw / 2 - 3, x2: cx + bw / 2 + 3, y1: y(f.p50), y2: y(f.p50), class: 'm-p50', 'pointer-events': 'none' }, svg);
-      el('circle', { cx: cx, cy: y(f.net_return), r: 5.5, class: 'm-dot', 'pointer-events': 'none' }, svg);
-      el('text', { x: cx, y: y(min) + 16, 'text-anchor': 'middle' }, svg).textContent = 'F' + f.fold;
-      el('text', { x: cx, y: y(min) + 30, 'text-anchor': 'middle' }, svg).textContent = "'" + f.val_start.slice(2, 4);
-      bindTip(hit, function () {
-        return '<b>Fold ' + f.fold + ' &middot; ' + date(f.val_start) + '&ndash;' + date(f.val_end) + '</b>' +
-          '<span class="row"><i class="sw s-pred"></i>Net return ' + pct(f.net_return) + '</span>' +
-          '<span class="row"><i class="sw s-band"></i>MC ' + pct(f.p10) + ' / ' + pct(f.p50) + ' / ' + pct(f.p90) + '</span>' +
-          '<span class="row">Loss: pred. ' + pct(f.pred_loss) + ', realized ' + pct(f.real_loss) + '</span>';
-      });
-    });
-    node.innerHTML = ''; node.appendChild(svg);
-  }
 
-  // ---------- scorer ----------
-  var SUB_LABELS = { OTHER: 'Other / not listed' };
-  var DOMAIN_LABELS;
-  function scorer(w, domains, model) {
-    var form = document.getElementById('score-form');
-    var dSel = document.getElementById('f-domain'), sSel = document.getElementById('f-sub');
-    w.ohe_categories.mission_domain.forEach(function (k) {
-      var o = document.createElement('option'); o.value = k; o.textContent = DOMAIN_LABELS[k] || k; dSel.appendChild(o);
-    });
-    w.ohe_categories.sub_agency_bucket.forEach(function (k) {
-      var o = document.createElement('option'); o.value = k; o.textContent = SUB_LABELS[k] || k; sSel.appendChild(o);
-    });
-    dSel.value = 'KINETICS'; sSel.value = 'OTHER';
-    var nNum = w.numeric_features.length;
-    function score() {
-      var f = form.elements;
-      var obligated = Math.max(0, parseFloat(f.obligated.value) || 0);
-      var feats = {
-        log_obligated: Math.log1p(obligated),
-        pop_days: Math.max(0, parseFloat(f.pop_days.value) || 0),
-        mods_per_year: Math.max(0, parseFloat(f.mods_per_year.value) || 0),
-        deob_fraction: Math.min(1, Math.max(0, parseFloat(f.deob_fraction.value) || 0))
-      };
-      var z = w.intercept, off = nNum;
-      w.numeric_features.forEach(function (k, i) {
-        z += w.coefficients[i] * (feats[k] - w.scaler_mean[i]) / w.scaler_scale[i];
-      });
-      var cats = { mission_domain: dSel.value, sub_agency_bucket: sSel.value };
-      w.categorical_features.forEach(function (c) {
-        w.ohe_categories[c].forEach(function (v, i) { if (cats[c] === v) z += w.coefficients[off + i]; });
-        off += w.ohe_categories[c].length;
-      });
-      var p = 1 / (1 + Math.exp(-(w.calibration_slope * z + w.calibration_intercept)));
-      document.getElementById('score-val').textContent = pct(p);
-      document.getElementById('score-bar').style.width = (p * 100).toFixed(1) + '%';
-      var dom = domains.filter(function (d) { return d.key === dSel.value; })[0];
-      document.getElementById('score-base').style.left = 'calc(' + (dom.hist_t4c * 100).toFixed(1) + '% - 1px)';
-      document.getElementById('score-ctx').textContent =
-        'The marker shows the historical T4C rate for ' + dom.label + ' (' + pct(dom.hist_t4c) + ', n=' + dom.contracts + ').';
+    function recompute() {
+      var p = effective();
+      result = simulate(BOOK.map(function (b) { return b.pillars; }), p);
+      BOOK.forEach(function (b, i) { b.r = result.rows[i]; });
+      FIELDS.forEach(function (g) { g[1].forEach(function (f) {
+        document.getElementById(f[0] + '-o').textContent = fmtField(f[6], getP(f[2], f[6] === 'w' ? p : params));
+      }); });
+      var mod = modified();
+      var chk = document.getElementById('check');
+      chk.className = 'check' + (mod ? ' mod' : '');
+      chk.innerHTML = '<i class="dot"></i>' + (mod
+        ? 'Custom settings: grades, bands and scenarios across this page reflect your inputs.'
+        : 'Model defaults: reproduce ' + num(agree) + ' of ' + num(BOOK.length) + ' published grades.');
+      var tag = mod ? ' Simulator settings changed.' : '';
+      var sa = result.counts.Strong + result.counts.Adequate;
+      kpis('kpi-overview', [
+        ['Active borrowers', num(BOOK.length), 'firms with an SBIR award since FY' + H.activeSince],
+        ['Strong + Adequate', pct(sa / BOOK.length), num(sa) + ' borrowers at current settings'],
+        ['Conversion rate', pct(H.conversionRate), 'Phase I &rarr; Phase II, ' + num(H.phase1Labelable) + ' labeled'],
+        ['Graduation rate', pct(H.graduationRate), 'Phase II &rarr; contract &ge; $1M']
+      ]);
+      document.getElementById('bands-sub').textContent = 'Lendability Grade bands at the current settings.' + tag;
+      document.getElementById('scen-sub').textContent = 'Per borrower, at a ' + pct(p.spread) + ' lending spread.' + tag;
+      hbars(document.getElementById('chart-bands'), BANDS.map(function (b) {
+        var n = result.counts[b];
+        return { label: b, value: n, color: BAND_C[b], text: num(n) + ' · ' + pct(n / BOOK.length, 0),
+          tip: '<b>' + b + '</b>' + row(BAND_C[b], num(n) + ' borrowers') + row('', pct(n / BOOK.length) + ' of the book') + row('', 'P(loss) ' + pct(lossProbability(b, p))) };
+      }), { label: 'Borrowers by band', left: 90 });
+      scenarioTable('scen-table', p);
+      scenarioTable('sim-scen', p);
+      kpis('kpi-sim', [
+        ['Strong + Adequate', pct(sa / BOOK.length), num(sa) + ' borrowers'],
+        ['Mean net return, base', pct(result.meanBaseNet, 2), 'equal weight per borrower'],
+        ['Mean net return, downside', pct(result.meanDownNet, 2), 'stressed P(loss), pessimistic haircut'],
+        ['Negative in downside', pct(result.shareNegativeDownside), 'borrowers below zero net']
+      ]);
+      histogram(document.getElementById('chart-hist'), result.rows.map(function (r) { return r.grade; }), p);
+      renderBook();
     }
-    form.addEventListener('input', score);
-    form.addEventListener('change', score);
-    form.addEventListener('submit', function (e) { e.preventDefault(); score(); });
-    score();
-  }
 
-  // ---------- load ----------
-  fetch('data.json').then(function (r) { return r.json(); }).then(function (D) {
-    var M = D.model;
-    DOMAIN_LABELS = {};
-    D.domains.forEach(function (d) { DOMAIN_LABELS[d.key] = d.label; });
-    document.querySelectorAll('[data-k]').forEach(function (n) {
-      var k = n.dataset.k;
-      if (k === 'n_contracts') n.textContent = int(M.n_contracts);
-      if (k === 'version') n.textContent = M.version;
-      if (k === 'haircut') n.textContent = pct(M.haircut_placeholder, 0);
-      if (k === 'spread') n.textContent = pct(M.spread_placeholder, 0);
+    syncInputs();
+    drawStatic();
+    recompute();
+    var rt, lastW = window.innerWidth;
+    window.addEventListener('resize', function () {
+      if (window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
+      clearTimeout(rt); rt = setTimeout(function () { drawStatic(); recompute(); }, 150);
     });
-
-    tiles('model-tiles', [
-      ['Contracts scored', int(M.n_contracts), M.n_t4c + ' terminated for convenience (' + pct(M.t4c_rate) + ')'],
-      ['Borrowers', int(M.n_borrowers), 'unique contractors (UEIs)'],
-      ['T4C model AUC', M.auc_logistic.toFixed(3), '5-fold cross-validated'],
-      ['Avg. backtest net return', pct(M.mean_net_return), 'across 8 walk-forward folds']
-    ]);
-
-    var ratio = D.eta.domain / D.eta.agency;
-    tiles('eta-tiles', [
-      ['Domain η²', D.eta.domain.toFixed(3), 'T4C variance explained by mission domain'],
-      ['Agency η²', D.eta.agency.toFixed(3), 'T4C variance explained by awarding agency'],
-      ['Framing advantage', 'Domain framing explains ' + ratio.toFixed(1) + '× more T4C variance than agency',
-        'n=' + int(M.n_contracts) + ' contracts, ' + M.n_t4c + ' T4C events', true]
-    ]);
-
-    var B = D.borrower_book;
-    tiles('book-tiles', [
-      ['Total borrowers', int(B.total), 'unique UEIs'],
-      ['Total obligated', money(B.obligated), 'sum across borrowers'],
-      ['Avg. expected credit loss', pct(B.avg_loss), 'across all borrowers'],
-      ['Single-domain borrowers', pct(B.single_domain_share, 0), 'domain HHI = 1.0 (fully concentrated)']
-    ]);
-
-    var P = function (v) { return pct(v); };
-    sortable(document.getElementById('domain-table'), D.domains, [
-      { k: 'label', f: esc }, { k: 'contracts', f: int, r: 1 }, { k: 'obligated', f: money, r: 1 },
-      { k: 'hist_t4c', f: P, r: 1 }, { k: 'pred_t4c', f: P, r: 1 }, { k: 'exp_loss', f: P, r: 1 }
-    ], 'exp_loss');
-    sortable(document.getElementById('book-table'), B.by_domain, [
-      { k: 'label', f: esc }, { k: 'borrowers', f: int, r: 1 }, { k: 'obligated', f: money, r: 1 },
-      { k: 'avg_t4c', f: P, r: 1 }, { k: 'avg_loss', f: P, r: 1 }, { k: 'avg_hhi', f: function (v) { return v.toFixed(2); }, r: 1 }
-    ], 'avg_loss');
-
-    document.querySelector('#fold-table tbody').innerHTML = D.folds.map(function (f) {
-      var warn = f.real_loss > f.pred_loss;
-      return '<tr' + (warn ? ' class="warn"' : '') + '><td>' + (warn ? '<span class="flag" title="Realized loss above predicted">&#9888;</span>' : '') + f.fold + '</td>' +
-        '<td>' + date(f.val_start) + '</td><td>' + date(f.val_end) + '</td>' +
-        '<td class="r">' + f.n_val_borrowers + '</td><td class="r">' + f.n_approved + '</td>' +
-        '<td class="r">' + pct(f.capital) + '</td><td class="r">' + pct(f.pred_loss) + '</td>' +
-        '<td class="r">' + pct(f.real_loss) + '</td><td class="r">' + pct(f.net_return) + '</td>' +
-        '<td class="r">' + pct(f.p10) + ' / ' + pct(f.p50) + ' / ' + pct(f.p90) + '</td></tr>';
-    }).join('');
-
-    function drawCharts() {
-      domainChart(document.getElementById('domain-chart'), D.domains);
-      histChart(document.getElementById('loss-hist'), B.loss_hist, 'expected loss');
-      foldChart(document.getElementById('fold-chart'), D.folds);
-    }
-    drawCharts();
-    var rt;
-    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(drawCharts, 150); });
-
-    scorer(D.weights, D.domains, M);
-  }).catch(function () {
-    document.querySelector('#domains .wrap').insertAdjacentHTML('afterbegin',
-      '<p class="note">The dashboard data could not be loaded. Please refresh the page.</p>');
-  });
+  }
 })();
