@@ -82,7 +82,7 @@
             <p class="callout-label">What I'm working on</p>
             <ul class="q-list">
               <li><a href="#p-orphan"><span>Orphan-disease funding</span><em>Can pooling long-shot drug programs make rare-disease research financeable?</em></a></li>
-              <li><a href="#p-govcon"><span>GovCon credit risk</span><em>How likely is a federal contract to disappear — and what does it cost the lender?</em></a></li>
+              <li><a href="#p-govcon"><span>SBIR credit risk</span><em>Which small defense contractors can a lender trust to pay back a loan?</em></a></li>
               <li><a href="#p-etf"><span>Leveraged ETF ORB</span><em>Can an intraday rule survive 3x leverage?</em></a></li>
               <li><a href="#p-sma"><span>AAPL trend system</span><em>Does a simple rule hold up under real risk controls?</em></a></li>
             </ul>
@@ -245,19 +245,19 @@
         <article class="project reveal" id="p-govcon">
           <div class="project-head">
             <p class="num">Project 02 · 2026</p>
-            <h3>Credit risk for federal-contract cash flows</h3>
-            <p class="question">How likely is a government contract to disappear, and what does that cost the lender?</p>
+            <h3>Credit risk for SBIR-backed small businesses</h3>
+            <p class="question">Which small defense and research contractors can a lender trust to pay back a loan?</p>
           </div>
           <div class="project-body">
-            <p>Lenders to government contractors are underwriting a cash flow the government can cancel at will. I built a credit-risk framework that puts a number on that risk, borrower by borrower.</p>
+            <p>Lenders to early-stage government contractors are underwriting firms with little operating history. Instead of asking whether one contract gets cancelled, I follow the money down its path: Phase I award, Phase II award, production contract. The result is a lendability grade for every active borrower.</p>
             <div class="steps">
-              <div><b>Model</b><p>A termination-for-convenience (T4C) probability model trained on historical federal award data.</p></div>
-              <div><b>Score</b><p>A per-borrower expected-loss composite that rolls contract-level risk up to the borrower.</p></div>
-              <div><b>Test</b><p>A walk-forward backtest on USAspending data, so every prediction uses only information available at the time.</p></div>
-              <div><b>Extend</b><p>Added SBIR.gov and HigherGov data to cover Phase II–III venture-backed small businesses, based on practitioner feedback.</p></div>
+              <div><b>Trace</b><p>Matched 49,245 Phase I awards one-to-one to their own Phase II follow-ons using tracking numbers and topic codes. 42% convert.</p></div>
+              <div><b>Graduate</b><p>Joined SBIR.gov to USAspending to see which Phase IIs reach a $1M+ production contract within five years. 53% do.</p></div>
+              <div><b>Grade</b><p>Rolled four pillars (conversion, graduation, concentration, execution) into a 1.0&ndash;5.0 grade with base, downside and break-even cases for 4,463 firms.</p></div>
+              <div><b>Test</b><p>Holdout AUC of 0.71. The model failed its segment-ranking gate, so I report that as a finding and use the grades for firms, not for pricing whole segments.</p></div>
             </div>
-            <p>I presented the methodology and a live <a href="govcon/">dashboard</a> to senior finance professionals and refined the model with their feedback. The pipeline is reproducible: datasets are hashed, models are paired with their configs, and every module has tests.</p>
-            <div class="chips"><span>Python</span><span>USAspending</span><span>SAM.gov / FPDS</span><span>SBIR.gov</span><span>HigherGov</span><span>Walk-forward backtest</span><span>pytest</span></div>
+            <p>The framework came out of practitioner feedback on my first version, which modeled contract termination. Termination stays in the model as the credit event downstream. The <a href="govcon/">dashboard</a> lets you search every graded firm and change the lending assumptions yourself.</p>
+            <div class="chips"><span>Python</span><span>SBIR.gov</span><span>USAspending</span><span>FPDS</span><span>scikit-learn</span><span>Logistic regression</span><span>pytest</span></div>
             <p class="fine">Research and simulation only. Not investment or lending advice.</p>
             <div class="cta"><a class="btn small" href="govcon/">Explore the dashboard &rarr;</a><a class="btn small ghost" href="#contact">Request the methodology</a></div>
           </div>
